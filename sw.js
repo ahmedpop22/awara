@@ -1,9 +1,13 @@
-// Awara service worker: network-first for the app shell, cache fallback offline.
+// Awara service worker: always try the network for the app shell, fall back to cache offline.
 const CACHE = 'awara-v2';
-const FILES = ['./', './index.html', './2-awara-app-v2.js', './manifest.json', './icon-192.png', './icon-512.png', './icon-512-maskable.png'];
+const FILES = ['./', './index.html', './2-awara-app-v4.js', './manifest.json', './icon-192.png', './icon-512.png', './icon-512-maskable.png'];
 
 self.addEventListener('install', (event) => {
-    event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES)).then(() => self.skipWaiting()));
+    event.waitUntil(
+        caches.open(CACHE)
+            .then((cache) => Promise.all(FILES.map((file) => cache.add(new Request(file, { cache: 'reload' })).catch(() => {}))))
+            .then(() => self.skipWaiting())
+    );
 });
 
 self.addEventListener('activate', (event) => {
@@ -22,7 +26,7 @@ self.addEventListener('fetch', (event) => {
 
     if (request.mode === 'navigate') {
         event.respondWith(
-            fetch(request)
+            fetch(request, { cache: 'reload' })
                 .then((response) => {
                     const copy = response.clone();
                     caches.open(CACHE).then((cache) => cache.put('./index.html', copy)).catch(() => {});
